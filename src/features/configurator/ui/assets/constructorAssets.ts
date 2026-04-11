@@ -114,65 +114,6 @@ function cakeBasePath(shape: ShapeKey, view: CakeView) {
   }
 }
 
-function cakeColorLayerPath(shape: ShapeKey, view: CakeView) {
-  switch (shape) {
-    case 'classic_round':
-      return view === 'front'
-        ? require('../../../../../assets/constructors/cakes/classic_round/color_layer/front.png')
-        : view === 'top'
-          ? require('../../../../../assets/constructors/cakes/classic_round/color_layer/top.png')
-          : require('../../../../../assets/constructors/cakes/classic_round/color_layer/cut.png');
-    case 'classic_square':
-      return view === 'front'
-        ? require('../../../../../assets/constructors/cakes/classic_square/color_layer/front.png')
-        : view === 'top'
-          ? require('../../../../../assets/constructors/cakes/classic_square/color_layer/top.png')
-          : require('../../../../../assets/constructors/cakes/classic_square/color_layer/cut.png');
-    case 'double_barrel':
-      return view === 'front'
-        ? require('../../../../../assets/constructors/cakes/double_barrel/color_layer/front.png')
-        : view === 'top'
-          ? require('../../../../../assets/constructors/cakes/double_barrel/color_layer/top.png')
-          : require('../../../../../assets/constructors/cakes/double_barrel/color_layer/cut.png');
-    case 'heart':
-      return view === 'front'
-        ? require('../../../../../assets/constructors/cakes/heart/color_layer/front.png')
-        : view === 'top'
-          ? require('../../../../../assets/constructors/cakes/heart/color_layer/top.png')
-          : require('../../../../../assets/constructors/cakes/heart/color_layer/cut.png');
-    case 'mini_cake':
-      return view === 'front'
-        ? require('../../../../../assets/constructors/cakes/mini_cake/color_layer/front.png')
-        : view === 'top'
-          ? require('../../../../../assets/constructors/cakes/mini_cake/color_layer/top.png')
-          : require('../../../../../assets/constructors/cakes/mini_cake/color_layer/cut.png');
-    case 'sheet':
-      return view === 'front'
-        ? require('../../../../../assets/constructors/cakes/sheet/color_layer/front.png')
-        : view === 'top'
-          ? require('../../../../../assets/constructors/cakes/sheet/color_layer/top.png')
-          : require('../../../../../assets/constructors/cakes/sheet/color_layer/cut.png');
-    case 'small_heart':
-      return view === 'front'
-        ? require('../../../../../assets/constructors/cakes/small_heart/color_layer/front.png')
-        : view === 'top'
-          ? require('../../../../../assets/constructors/cakes/small_heart/color_layer/top.png')
-          : require('../../../../../assets/constructors/cakes/small_heart/color_layer/cut.png');
-    case 'small_standard':
-      return view === 'front'
-        ? require('../../../../../assets/constructors/cakes/small_standard/color_layer/front.png')
-        : view === 'top'
-          ? require('../../../../../assets/constructors/cakes/small_standard/color_layer/top.png')
-          : require('../../../../../assets/constructors/cakes/small_standard/color_layer/cut.png');
-    case 'standard':
-      return view === 'front'
-        ? require('../../../../../assets/constructors/cakes/standard/color_layer/front.png')
-        : view === 'top'
-          ? require('../../../../../assets/constructors/cakes/standard/color_layer/top.png')
-          : require('../../../../../assets/constructors/cakes/standard/color_layer/cut.png');
-  }
-}
-
 function cakeFlavorLayerPath(shape: ShapeKey, view: CakeView, flavor: FlavorKey): ImageSourcePropType | undefined {
   // Flavor layers live at: `assets/constructors/cakes/<shape>/flavors/<fronts|tops|cuts>/<flavor>.png`
   const isFront = view === 'front';
@@ -585,18 +526,108 @@ function cakeFlavorLayerPath(shape: ShapeKey, view: CakeView, flavor: FlavorKey)
 }
 
 /**
+ * Растровая текстура слоя цвета (`color_layer/<view>.png`) — как на вебе перед multiply SVG.
+ * Размеры совпадают с базовым PNG той же формы/ракурса.
+ */
+export function getColorLayerTextureSource(shape: ShapeKey, view: CakeView): ImageSourcePropType | undefined {
+  switch (shape) {
+    case 'classic_round':
+      switch (view) {
+        case 'front':
+          return require('../../../../../assets/constructors/cakes/classic_round/color_layer/front.png');
+        case 'top':
+          return require('../../../../../assets/constructors/cakes/classic_round/color_layer/top.png');
+        case 'cut':
+          return require('../../../../../assets/constructors/cakes/classic_round/color_layer/cut.png');
+      }
+    case 'classic_square':
+      switch (view) {
+        case 'front':
+          return require('../../../../../assets/constructors/cakes/classic_square/color_layer/front.png');
+        case 'top':
+          return require('../../../../../assets/constructors/cakes/classic_square/color_layer/top.png');
+        case 'cut':
+          return require('../../../../../assets/constructors/cakes/classic_square/color_layer/cut.png');
+      }
+    case 'double_barrel':
+      switch (view) {
+        case 'front':
+          return require('../../../../../assets/constructors/cakes/double_barrel/color_layer/front.png');
+        case 'top':
+          return require('../../../../../assets/constructors/cakes/double_barrel/color_layer/top.png');
+        case 'cut':
+          return require('../../../../../assets/constructors/cakes/double_barrel/color_layer/cut.png');
+      }
+    case 'heart':
+      switch (view) {
+        case 'front':
+          return require('../../../../../assets/constructors/cakes/heart/color_layer/front.png');
+        case 'top':
+          return require('../../../../../assets/constructors/cakes/heart/color_layer/top.png');
+        case 'cut':
+          return require('../../../../../assets/constructors/cakes/heart/color_layer/cut.png');
+      }
+    case 'mini_cake':
+      switch (view) {
+        case 'front':
+          return require('../../../../../assets/constructors/cakes/mini_cake/color_layer/front.png');
+        case 'top':
+          return require('../../../../../assets/constructors/cakes/mini_cake/color_layer/top.png');
+        case 'cut':
+          return require('../../../../../assets/constructors/cakes/mini_cake/color_layer/cut.png');
+      }
+    case 'sheet':
+      switch (view) {
+        case 'front':
+          return require('../../../../../assets/constructors/cakes/sheet/color_layer/front.png');
+        case 'top':
+          return require('../../../../../assets/constructors/cakes/sheet/color_layer/top.png');
+        case 'cut':
+          return require('../../../../../assets/constructors/cakes/sheet/color_layer/cut.png');
+      }
+    case 'small_heart':
+      switch (view) {
+        case 'front':
+          return require('../../../../../assets/constructors/cakes/small_heart/color_layer/front.png');
+        case 'top':
+          return require('../../../../../assets/constructors/cakes/small_heart/color_layer/top.png');
+        case 'cut':
+          return require('../../../../../assets/constructors/cakes/small_heart/color_layer/cut.png');
+      }
+    case 'small_standard':
+      switch (view) {
+        case 'front':
+          return require('../../../../../assets/constructors/cakes/small_standard/color_layer/front.png');
+        case 'top':
+          return require('../../../../../assets/constructors/cakes/small_standard/color_layer/top.png');
+        case 'cut':
+          return require('../../../../../assets/constructors/cakes/small_standard/color_layer/cut.png');
+      }
+    case 'standard':
+      switch (view) {
+        case 'front':
+          return require('../../../../../assets/constructors/cakes/standard/color_layer/front.png');
+        case 'top':
+          return require('../../../../../assets/constructors/cakes/standard/color_layer/top.png');
+        case 'cut':
+          return require('../../../../../assets/constructors/cakes/standard/color_layer/cut.png');
+      }
+    default:
+      return undefined;
+  }
+}
+
+/**
  * Вкусные слои пока включаем только для пары форм в UI (чтобы не раздувать файл).
  * Для продакшена стоит расширить на все формы или построить генератор карты.
  */
-export function getCakeLayerSources(args: {
-  shape: ShapeKey;
-  view: CakeView;
-  flavor?: FlavorKey;
-  showColorLayer?: boolean;
-}) {
+/**
+ * Raster слои превью: база + вкус. Цвет глазури — отдельным SVG поверх (см. CakePreview + color_layer_svg.json),
+ * иначе PNG вкуса перекрывал бы tint и «цвет пропадал» после выбора вкуса.
+ */
+export function getCakeLayerSources(args: { shape: ShapeKey; view: CakeView; flavor?: FlavorKey }) {
   const base = cakeBasePath(args.shape, args.view);
   const layers: ImageSourcePropType[] = [base];
-  if (args.showColorLayer) layers.push(cakeColorLayerPath(args.shape, args.view));
   if (args.flavor) {
     const flavorLayer = cakeFlavorLayerPath(args.shape, args.view, args.flavor);
     if (flavorLayer) layers.push(flavorLayer);

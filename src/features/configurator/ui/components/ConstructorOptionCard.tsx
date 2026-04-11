@@ -1,5 +1,5 @@
 import React, { memo, useMemo } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import type { ImageSourcePropType } from 'react-native';
 import type { ConfigChoice } from '../../model/types';
 import { Box, Text, tokens } from '@shared/ui';
@@ -61,7 +61,13 @@ function ConstructorOptionCardInner({ choice, selected, disabled, onPress }: Pro
       disabled={disabled}
       accessibilityRole="button"
       accessibilityState={{ selected, disabled: !!disabled }}
-      style={({ pressed }) => [styles.card, selected && styles.cardSelected, disabled && styles.cardDisabled, pressed && !disabled && styles.cardPressed]}
+      style={({ pressed }) => [
+        styles.card,
+        Platform.OS === 'android' && styles.cardAndroid,
+        selected && (Platform.OS === 'android' ? styles.cardSelectedAndroid : styles.cardSelectedIos),
+        disabled && styles.cardDisabled,
+        pressed && !disabled && (Platform.OS === 'android' ? styles.cardPressedAndroid : styles.cardPressedIos),
+      ]}
     >
       {badge ? (
         <View style={styles.badge}>
@@ -70,7 +76,9 @@ function ConstructorOptionCardInner({ choice, selected, disabled, onPress }: Pro
       ) : null}
 
       <Box style={styles.imageWrap}>
-        {image ? <Image source={image} resizeMode="contain" style={styles.image} /> : null}
+        {image ? (
+          <Image source={image} resizeMode="contain" style={styles.image} fadeDuration={Platform.OS === 'android' ? 0 : undefined} />
+        ) : null}
       </Box>
 
       <Box px={4} pb={4} pt={1}>
@@ -100,7 +108,12 @@ const styles = StyleSheet.create({
     borderWidth: 0,
     overflow: 'hidden',
   },
-  cardSelected: {
+  /** Reserve border width on Android so selection does not shift layout. */
+  cardAndroid: {
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  cardSelectedIos: {
     backgroundColor: 'rgba(132, 122, 185, 0.08)',
     shadowColor: '#000',
     shadowOpacity: 0.08,
@@ -108,7 +121,13 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 5 },
     elevation: 2,
   },
-  cardPressed: { transform: [{ scale: 0.994 }], opacity: 0.96 },
+  cardSelectedAndroid: {
+    backgroundColor: 'rgba(132, 122, 185, 0.12)',
+    borderWidth: 2,
+    borderColor: 'rgba(132, 122, 185, 0.55)',
+  },
+  cardPressedIos: { transform: [{ scale: 0.994 }], opacity: 0.96 },
+  cardPressedAndroid: { opacity: 0.92 },
   cardDisabled: { opacity: 0.5 },
   badge: {
     position: 'absolute',

@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Animated, FlatList, Pressable, StyleSheet, View, Dimensions } from 'react-native';
+import { Animated, Dimensions, FlatList, Platform, Pressable, StyleSheet, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { CompositeScreenProps } from '@react-navigation/native';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
@@ -21,8 +21,16 @@ import { ru } from '@shared/i18n/ru';
 import { ConstructorStepRail } from '../components/ConstructorStepRail';
 import { CakePreview } from '../components/CakePreview';
 import { ConstructorOptionCard } from '../components/ConstructorOptionCard';
+import type { FlavorKey, ShapeKey } from '../assets/constructorAssets';
 
 const PREVIEW_VIEWS = ['front', 'top', 'cut'] as const;
+
+const noopPress = () => {};
+
+function pickSingle(selection: Record<string, string[] | undefined>, groupId: string) {
+  const v = selection[groupId];
+  return v && v.length > 0 ? v[0] : undefined;
+}
 
 type Props = CompositeScreenProps<
   NativeStackScreenProps<CatalogFlowParamList, 'Configurator'>,
@@ -84,6 +92,41 @@ export function ConfiguratorScreen({ route, navigation }: Props) {
   const isColorStep = group?.id === 'color';
   const canNext = totalSteps > 0 && step < totalSteps - 1;
   const isLastStep = totalSteps > 0 && step === totalSteps - 1;
+
+  const choicePressHandlers = useMemo(() => {
+    if (!schema) return null;
+    const g = schema.groups[step];
+    if (!g) return null;
+    const gid = g.id;
+    const multi = g.max > 1;
+    const m = new Map<string, () => void>();
+    for (const c of g.choices) {
+      const id = c.id;
+      m.set(id, () => {
+        if (multi) toggleChoice(gid, id);
+        else setSingleChoice(gid, id);
+      });
+    }
+    return m;
+  }, [schema, step, toggleChoice, setSingleChoice]);
+
+  const colorChoicePressHandlers = useMemo(() => {
+    if (!schema || !isColorStep) return null;
+    const g = schema.groups[step];
+    if (!g) return null;
+    const m = new Map<string, () => void>();
+    for (const c of g.choices) {
+      const id = c.id;
+      m.set(id, () => setSingleChoice(g.id, id));
+    }
+    return m;
+  }, [schema, step, isColorStep, setSingleChoice]);
+
+  const previewShape = ((pickSingle(selection, 'shape') as ShapeKey | undefined) ?? 'small_standard') as ShapeKey;
+  const previewFlavor = pickSingle(selection, 'flavor') as FlavorKey | undefined;
+  const previewShowColor = !!pickSingle(selection, 'color');
+
+  const listExtraData = useMemo(() => `${group?.id ?? ''}:${(group ? (selection[group.id] ?? []).join(',') : '')}`, [group, selection]);
   
   // Константы размеров
   const railWidth = 82;
@@ -162,6 +205,12 @@ export function ConfiguratorScreen({ route, navigation }: Props) {
                   { paddingTop: stickyHeaderHeight, paddingBottom: listPaddingBottom },
                 ]}
                 showsVerticalScrollIndicator={false}
+                extraData={listExtraData}
+                removeClippedSubviews={Platform.OS === 'android'}
+                windowSize={9}
+                maxToRenderPerBatch={10}
+                updateCellsBatchingPeriod={40}
+                initialNumToRender={isColorStep ? 15 : 8}
                 renderItem={({ item }) => {
                   const value = selection[group.id] ?? [];
                   const isMulti = group.max > 1;
@@ -173,18 +222,15 @@ export function ConfiguratorScreen({ route, navigation }: Props) {
                   const isPicker = meta.isPicker === true;
 
                   if (isColorStep && swatch) {
+                    const onColorPress = colorChoicePressHandlers?.get(item.id);
                     return (
                       <Pressable
                         accessibilityRole="button"
                         accessibilityLabel={item.label}
-                        onPress={() => setSingleChoice(group.id, item.id)}
-                        style={({ pressed }) => [
-                          styles.colorCell,
-                          pressed && { opacity: 0.9 },
-                          selected && styles.colorCellSelected,
-                        ]}
+                        onPress={onColorPress}
+                        style={({ pressed }) => [styles.colorCell, pressed && { opacity: 0.9 }]}
                       >
-                        <View style={[styles.colorDot, { backgroundColor: swatch }]} />
+                        <View style={[styles.colorDot, { backgroundColor: swatch }, selected && styles.colorDotSelected]} />
                         {isPicker ? (
                           <View style={styles.colorPickerIcon}>
                             <Ionicons name="color-wand-outline" size={16} color={tokens.colors.text} />
@@ -193,14 +239,10 @@ export function ConfiguratorScreen({ route, navigation }: Props) {
                       </Pressable>
                     );
                   }
+                  const onCardPress = choicePressHandlers?.get(item.id) ?? noopPress;
                   return (
                     <View style={styles.cell}>
-                      <ConstructorOptionCard 
-                        choice={item} 
-                        selected={selected} 
-                        disabled={disabled} 
-                        onPress={() => isMulti ? toggleChoice(group.id, item.id) : setSingleChoice(group.id, item.id)} 
-                      />
+                      <ConstructorOptionCard choice={item} selected={selected} disabled={disabled} onPress={onCardPress} />
                     </View>
                   );
                 }}
@@ -240,6 +282,10 @@ export function ConfiguratorScreen({ route, navigation }: Props) {
                     horizontal
                     pagingEnabled
                     showsHorizontalScrollIndicator={false}
+                    removeClippedSubviews={Platform.OS === 'android'}
+                    windowSize={3}
+                    maxToRenderPerBatch={3}
+                    initialNumToRender={3}
                     onMomentumScrollEnd={(e) => {
                       const x = e.nativeEvent.contentOffset.x;
                       const w = e.nativeEvent.layoutMeasurement.width || 1;
@@ -247,7 +293,14 @@ export function ConfiguratorScreen({ route, navigation }: Props) {
                     }}
                     renderItem={({ item }) => (
                       <View style={styles.previewPage}>
-                        <CakePreview selection={selection} view={item} colorHex={selectedColorHex} contentStyle={{ width: '100%' }} />
+                        <CakePreview
+                          shape={previewShape}
+                          flavor={previewFlavor}
+                          showColorLayer={previewShowColor}
+                          view={item}
+                          colorHex={selectedColorHex}
+                          contentStyle={styles.previewCakeFill}
+                        />
                       </View>
                     )}
                   />
@@ -323,13 +376,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 10,
   },
-  colorCellSelected: {},
   colorDot: {
     width: 46,
     height: 46,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: 'rgba(53, 46, 87, 0.10)',
+  },
+  colorDotSelected: {
+    borderWidth: 3,
+    borderColor: tokens.colors.accent,
   },
   colorPickerIcon: {
     position: 'absolute',
@@ -379,6 +435,9 @@ const styles = StyleSheet.create({
   previewPage: {
     width: Dimensions.get('window').width,
     alignItems: 'center',
+  },
+  previewCakeFill: {
+    width: '100%',
   },
   previewDots: {
     flexDirection: 'row',

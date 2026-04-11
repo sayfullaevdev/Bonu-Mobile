@@ -1,65 +1,87 @@
 import React, { memo, useMemo } from 'react';
-import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import type { Selection } from '../../model/types';
-import { getCakeLayerSources, type CakeView, type FlavorKey, type ShapeKey } from '../assets/constructorAssets';
+import { Image, Platform, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import { getCakeLayerSources, getColorLayerTextureSource, type CakeView, type FlavorKey, type ShapeKey } from '../assets/constructorAssets';
+import { getArtboardSize, getColorLayerSvgSpec } from '../color/colorLayerSvgSpec';
+import { CakeColorSvgLayer } from './CakeColorSvgLayer';
 import { tokens } from '@shared/ui';
 
+const STAGE_MAX_H = 250;
+
 type Props = {
-  selection: Selection;
+  /** Primitives avoid re-rendering when unrelated selection groups change. */
+  shape: ShapeKey;
+  flavor?: FlavorKey;
+  showColorLayer: boolean;
   view?: CakeView;
   colorHex?: string;
   dots?: { count: number; activeIndex: number };
   contentStyle?: StyleProp<ViewStyle>;
 };
 
-function pickSingle(selection: Selection, groupId: string) {
-  const v = selection[groupId];
-  return v && v.length > 0 ? v[0] : undefined;
-}
-
-function CakePreviewInner({ selection, view = 'front', colorHex, dots, contentStyle }: Props) {
-  const shape = (pickSingle(selection, 'shape') as ShapeKey | undefined) ?? 'small_standard';
-  const flavor = pickSingle(selection, 'flavor') as FlavorKey | undefined;
-  const showColorLayer = !!pickSingle(selection, 'color');
+function CakePreviewInner({ shape, flavor, showColorLayer, view = 'front', colorHex, dots, contentStyle }: Props) {
+  const { width: windowWidth } = useWindowDimensions();
 
   const layerTransform = useMemo(() => {
-    // Second view (top) needs to sit a bit lower
     switch (view) {
       case 'top':
         return [{ translateY: -10 }, { scale: 1 }] as const;
       case 'cut':
-        return [{ translateY: -10}, { scale: 1 }] as const;
+        return [{ translateY: -10 }, { scale: 1 }] as const;
       case 'front':
       default:
-        return [{ translateY: -20 }, { scale: 1.1 }] as const;
+        // Как в референсе: весь торт + блюдо в кадре, без лишнего зума (PNG уже в ¾).
+        return [{ translateY: -6 }, { scale: 1 }] as const;
     }
   }, [view]);
 
-  const layers = useMemo(
-    () =>
-      getCakeLayerSources({
-        shape,
-        view,
-        flavor,
-        showColorLayer,
-      }),
-    [flavor, shape, showColorLayer, view],
-  );
+  const layers = useMemo(() => getCakeLayerSources({ shape, view, flavor }), [flavor, shape, view]);
+
+  const colorSvg = useMemo(() => {
+    if (!showColorLayer || !colorHex) return null;
+    return getColorLayerSvgSpec(shape, view);
+  }, [colorHex, shape, showColorLayer, view]);
+
+  const colorTextureSource = useMemo(() => getColorLayerTextureSource(shape, view), [shape, view]);
+
+  /** Тот же аспект, что у SVG viewBox — общий «холст» для PNG и цвета. */
+  const innerSize = useMemo(() => {
+    const { w: vbW, h: vbH } = getArtboardSize(shape, view);
+    const ar = vbW / vbH;
+    const maxW = Math.max(100, windowWidth - 32);
+    let h = STAGE_MAX_H;
+    let w = h * ar;
+    if (w > maxW) {
+      w = maxW;
+      h = w / ar;
+    }
+    return { width: w, height: h };
+  }, [shape, view, windowWidth]);
 
   return (
     <View style={[styles.wrap, contentStyle]} accessibilityLabel="Cake preview">
-      <View style={styles.stage}>
-        {layers.map((src, idx) => {
-          const isColorLayer = showColorLayer && idx === 1; // base, color, flavor
-          return (
+      <View style={styles.stage} collapsable={false}>
+        <View style={[styles.inner, innerSize, { transform: [...layerTransform] }]}>
+          {layers.map((src, idx) => (
             <Image
-              key={idx}
+              key={`layer-${idx}`}
               source={src}
-              style={[styles.layer, { transform: layerTransform }, isColorLayer && colorHex ? { tintColor: colorHex } : null]}
+              style={styles.layer}
               resizeMode="contain"
+              fadeDuration={Platform.OS === 'android' ? 0 : undefined}
             />
-          );
-        })}
+          ))}
+          {colorSvg ? (
+            <CakeColorSvgLayer
+              viewBox={colorSvg.viewBox}
+              d={colorSvg.d}
+              colorHex={colorHex!}
+              cakeView={view}
+              width={innerSize.width}
+              height={innerSize.height}
+              textureSource={colorTextureSource}
+            />
+          ) : null}
+        </View>
       </View>
       {dots ? (
         <View style={styles.dots} accessibilityLabel="Preview pager">
@@ -72,21 +94,38 @@ function CakePreviewInner({ selection, view = 'front', colorHex, dots, contentSt
   );
 }
 
-export const CakePreview = memo(CakePreviewInner);
+function propsEqual(prev: Props, next: Props) {
+  return (
+    prev.shape === next.shape &&
+    prev.flavor === next.flavor &&
+    prev.showColorLayer === next.showColorLayer &&
+    prev.view === next.view &&
+    prev.colorHex === next.colorHex &&
+    prev.dots?.count === next.dots?.count &&
+    prev.dots?.activeIndex === next.dots?.activeIndex
+  );
+}
+
+export const CakePreview = memo(CakePreviewInner, propsEqual);
 
 const styles = StyleSheet.create({
   wrap: {
     paddingTop: tokens.space[1],
   },
   stage: {
-    height: 250,
+    height: STAGE_MAX_H,
     backgroundColor: tokens.colors.bg,
     alignItems: 'center',
-    justifyContent: 'flex-start',
+    justifyContent: 'center',
     overflow: 'hidden',
+  },
+  inner: {
+    position: 'relative',
   },
   layer: {
     position: 'absolute',
+    left: 0,
+    top: 0,
     width: '100%',
     height: '100%',
   },
@@ -106,4 +145,3 @@ const styles = StyleSheet.create({
     backgroundColor: tokens.colors.accent,
   },
 });
-

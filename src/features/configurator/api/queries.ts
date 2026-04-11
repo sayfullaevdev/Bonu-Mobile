@@ -1,8 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { configuratorRepository } from '@infrastructure/di/container';
 import { configuratorQueryKeys } from './queryKeys';
 import { useConfiguratorActions, useConfiguratorSelection } from '../model/store';
+import type { Selection } from '../model/types';
+
+const PRICE_PREVIEW_DEBOUNCE_MS = 320;
 
 function stableHashSelection(selection: Record<string, string[]>) {
   const keys = Object.keys(selection).sort();
@@ -30,17 +33,42 @@ export function useConfiguratorSchemaQuery(productId: string) {
   return query;
 }
 
+/**
+ * Price preview is debounced so rapid taps (shape / flavor / color) do not
+ * trigger a network request and full-screen re-render on every frame.
+ */
 export function useConfiguratorPricePreviewQuery(productId: string) {
   const selection = useConfiguratorSelection();
-  const selectionHash = stableHashSelection(selection);
+  const selectionHash = useMemo(() => stableHashSelection(selection), [selection]);
+
+  const selectionRef = useRef(selection);
+  selectionRef.current = selection;
+
+  const snapshotForPriceRef = useRef<Selection>(selection);
+  const [debouncedHash, setDebouncedHash] = useState(() => stableHashSelection(selection));
+
+  useEffect(() => {
+    const snap = selectionRef.current;
+    snapshotForPriceRef.current = snap;
+    setDebouncedHash(stableHashSelection(snap));
+  }, [productId]);
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      const snap = selectionRef.current;
+      snapshotForPriceRef.current = snap;
+      setDebouncedHash(stableHashSelection(snap));
+    }, PRICE_PREVIEW_DEBOUNCE_MS);
+    return () => clearTimeout(id);
+  }, [selectionHash]);
 
   return useQuery({
-    queryKey: configuratorQueryKeys.pricePreview(productId, selectionHash),
-    queryFn: () => configuratorRepository.previewPrice(productId, { selection }),
-    staleTime: 0,
+    queryKey: configuratorQueryKeys.pricePreview(productId, debouncedHash),
+    queryFn: () => configuratorRepository.previewPrice(productId, { selection: snapshotForPriceRef.current }),
+    staleTime: 4_000,
     gcTime: 5 * 60_000,
     retry: 0,
     throwOnError: false,
+    placeholderData: (prev) => prev,
   });
 }
-
